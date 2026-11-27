@@ -1,8 +1,8 @@
 import { FALL_TIME, LANES, LANE_COUNT } from "./constants";
 import type { Background } from "./backgrounds";
 import type { NoteState } from "./session";
-import type { Judgement, LaneIndex } from "./types";
-import { isHold, pitchName } from "@/songs/builder";
+import type { Judgement, LaneIndex, NoteNaming } from "./types";
+import { isHold, noteLabel } from "@/songs/builder";
 
 export const LANE_COLORS = ["#38bdf8", "#a78bfa", "#f472b6", "#fbbf24"] as const;
 const JUDGE_COLORS: Record<Judgement | "early", string> = {
@@ -73,6 +73,7 @@ export class Renderer {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly background: Background,
+    private readonly noteNaming: NoteNaming,
   ) {
     this.ctx = canvas.getContext("2d", { alpha: false })!;
     this.resize();
@@ -270,9 +271,11 @@ export class Renderer {
       if (s.status === "pending" || s.status === "holding") {
         // note name hint on tile
         ctx.fillStyle = "rgba(10,10,30,0.72)";
-        ctx.font = `800 ${Math.max(11, L.laneW * 0.11)}px system-ui, sans-serif`;
+        // Hangul needs a little more size than "C#4" to be as easy to read
+        const size = this.noteNaming === "solfege" ? Math.max(13, L.laneW * 0.14) : Math.max(11, L.laneW * 0.11);
+        ctx.font = `800 ${size}px system-ui, sans-serif`;
         ctx.textAlign = "center";
-        ctx.fillText(pitchName(n.pitch), x + w / 2, bottom - 12);
+        ctx.fillText(noteLabel(n.pitch, this.noteNaming), x + w / 2, bottom - 12);
       }
       ctx.globalAlpha = 1;
     }

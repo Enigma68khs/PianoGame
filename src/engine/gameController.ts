@@ -1,10 +1,10 @@
 import { AccompanimentScheduler } from "@/audio/scheduler";
 import { getAudio } from "@/audio/audioEngine";
 import type { PianoSynth } from "@/audio/pianoSynth";
-import { pitchName, timeSong } from "@/songs/builder";
+import { noteLabel, timeSong } from "@/songs/builder";
 import { SongClock } from "./clock";
 import { createBackground } from "./backgrounds";
-import { COUNTDOWN_SECONDS, DIFFICULTY, END_PADDING, FALL_TIME, LANES, LANE_COUNT } from "./constants";
+import { COUNTDOWN_SECONDS, DEFAULT_NOTE_NAMING, DIFFICULTY, END_PADDING, FALL_TIME, LANES, LANE_COUNT } from "./constants";
 import { GameInput, type GameCommand } from "./input";
 import { Renderer } from "./renderer";
 import { PlaySession } from "./session";
@@ -13,6 +13,7 @@ import type {
   Difficulty,
   GameState,
   LaneIndex,
+  NoteNaming,
   PerformanceEvent,
   SessionOutput,
   SongData,
@@ -58,6 +59,8 @@ export interface ControllerOptions {
    * the tiles all run on song time + this offset; the accompaniment stays on the audio clock. Default 0.
    */
   inputOffset?: number;
+  /** How note names are written on the tiles and in the wrong-note pop-up. */
+  noteNaming?: NoteNaming;
   onChange(h: HudSnapshot): void;
   onComplete(r: GameResult): void;
 }
@@ -90,16 +93,18 @@ export class GameController {
   private touchLanes = new Map<number, LaneIndex>();
   private readonly pulsePeriod: number;
   private readonly inputOffset: number;
+  private readonly noteNaming: NoteNaming;
 
   private constructor(
     private readonly opts: ControllerOptions,
     private readonly synth: PianoSynth,
   ) {
     this.inputOffset = opts.inputOffset ?? 0;
+    this.noteNaming = opts.noteNaming ?? DEFAULT_NOTE_NAMING;
     this.timed = timeSong(opts.song, opts.difficulty);
     this.session = new PlaySession(this.timed);
     this.clock = new SongClock(() => synth.ctx.currentTime);
-    this.renderer = new Renderer(opts.canvas, createBackground(opts.song.id));
+    this.renderer = new Renderer(opts.canvas, createBackground(opts.song.id), this.noteNaming);
     // one pulse per eighth-note of the music (3/8 time)
     this.pulsePeriod = 60 / opts.song.bpm / DIFFICULTY[opts.difficulty].tempo / 2;
     this.scheduler = new AccompanimentScheduler(synth, this.clock, this.timed.accompaniment);
@@ -391,7 +396,7 @@ export class GameController {
             ? "GREAT"
             : e.judgement === "miss"
               ? "MISS"
-              : `WRONG ${e.playedPitch !== null ? pitchName(e.playedPitch) : ""}`;
+              : `WRONG ${e.playedPitch !== null ? noteLabel(e.playedPitch, this.noteNaming) : ""}`;
       this.renderer.judgement(fxLane, e.judgement, now, label);
     }
     if (out.events.length) {

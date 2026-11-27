@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { getAudio } from "@/audio/audioEngine";
+import { DEFAULT_NOTE_NAMING } from "@/engine/constants";
 import type { GameResult } from "@/engine/gameController";
-import type { Difficulty } from "@/engine/types";
+import type { Difficulty, NoteNaming } from "@/engine/types";
 import { loadPrefs, saveBest, savePrefs, type BestRecord } from "@/lib/storage";
 import { getSong, setPrivateSongs, type SongCatalogEntry } from "@/songs";
 import { loadPrivateSongs, type PrivateResult } from "@/songs/privateSongs";
@@ -27,6 +28,7 @@ export default function GameApp() {
   const [difficulty, setDifficulty] = useState<Difficulty>("normal");
   const [volume, setVolume] = useState(0.8);
   const [inputOffsetMs, setInputOffsetMs] = useState(0); // latency correction from the calibration screen
+  const [noteNaming, setNoteNaming] = useState<NoteNaming>(DEFAULT_NOTE_NAMING);
   const [run, setRun] = useState<RunSummary | null>(null);
   // bumps on every (re)start so GameScreen remounts with a fresh controller
   const [runKey, setRunKey] = useState(0);
@@ -40,6 +42,7 @@ export default function GameApp() {
     setVolume(p.volume);
     setDifficulty(p.difficulty);
     setInputOffsetMs(p.inputOffsetMs);
+    setNoteNaming(p.noteNaming);
     if (getSong(p.songId)) setSongId(p.songId);
   }, []);
 
@@ -96,6 +99,7 @@ export default function GameApp() {
         difficulty={difficulty}
         volume={volume}
         inputOffsetMs={inputOffsetMs}
+        noteNaming={noteNaming}
         onVolumeChange={changeVolume}
         onExit={() => setScreen("menu")}
         onComplete={(result) => {
@@ -130,6 +134,7 @@ export default function GameApp() {
     return (
       <ResultsScreen
         run={run}
+        noteNaming={noteNaming}
         onPlayAgain={startGame}
         onMenu={() => setScreen("menu")}
       />
@@ -149,6 +154,11 @@ export default function GameApp() {
       onDifficulty={(d) => {
         setDifficulty(d);
         savePrefs({ difficulty: d });
+      }}
+      noteNaming={noteNaming}
+      onNoteNaming={(n) => {
+        setNoteNaming(n);
+        savePrefs({ noteNaming: n });
       }}
       volume={volume}
       onVolume={changeVolume}

@@ -32,6 +32,7 @@ await page.goto(BASE);
 await page.waitForSelector("text=Start Game");
 check("menu renders (logo, song card, difficulty, volume, Start)", (await page.locator("text=Für Elise").count()) > 0 && (await page.locator("text=Coming Soon").count()) > 0);
 check("menu title shows the dedication", (await page.getByTestId("dedication").innerText()).includes("사랑하는 소년, 주원 주찬을 위해 만들었습니다"));
+check("note names default to 도레미", (await page.getByRole("radio", { name: "도레미" }).getAttribute("aria-checked")) === "true");
 await page.screenshot({ path: "e2e/shots/1-menu.png" });
 
 await page.getByRole("radio", { name: /Hard/ }).click(); // shortest run
@@ -207,6 +208,8 @@ check("results: wrong rows show a different played pitch", await page.evaluate((
   const rows = [...document.querySelectorAll('[data-testid="event-log"] tbody tr')].filter((r) => /Wrong/.test(r.textContent) && !/stray/.test(r.textContent));
   return rows.length > 0 && rows.every((r) => { const c = r.querySelectorAll("td"); return c[3].textContent !== c[4].textContent; });
 }));
+check("results: notes are written as 도레미", await page.evaluate(() =>
+  [...document.querySelectorAll('[data-testid="event-log"] tbody tr')].every((r) => /^([도레미파솔라시]♯?|—)$/.test(r.querySelectorAll("td")[3].textContent))));
 check("results: missed rows show (silence)", await page.evaluate(() => [...document.querySelectorAll('[data-testid="event-log"] tbody tr')].some((r) => /Miss/.test(r.textContent) && /silence/.test(r.textContent))));
 
 // ── 7. replay + navigation ────────────────────────────────────────────────────
@@ -278,6 +281,31 @@ for (const [label, firstPitch, firstLane] of [["Ode to Joy", 64, 2], ["Twinkle T
   const info = await api(() => { const n = window.__pianoGame.getNotes(); return { count: n.length, p: n[0].pitch, l: n[0].lane }; });
   check(`${label} loads (first note MIDI ${firstPitch} on lane ${firstLane})`, info.p === firstPitch && info.l === firstLane && info.count > 20, JSON.stringify(info));
 }
+
+// ── 10b. the easy songs keep playing when nobody presses a key (accompaniment only) ─────────────
+await page.goto(BASE);
+await page.waitForSelector("text=Start Game");
+await page.getByRole("button", { name: /Ode to Joy/ }).click();
+await page.getByRole("radio", { name: /Normal/ }).click();
+await page.keyboard.press("Space");
+await page.waitForFunction(() => window.__pianoGame?.getState() === "READY");
+await api(() => window.__pianoGame.probeStart());
+await waitState("PLAYING");
+await page.waitForFunction(() => window.__pianoGame.getSongTime() >= 0.15);
+const backing = await api((fs) => window.__pianoGame.probe(fs), [midiHz(48), midiHz(64)]);
+check("Ode to Joy: no key pressed → the bass C3 sounds and the melody E4 does not", backing.rms > 0.002 && backing.db[0] > backing.db[1] + 15, `rms ${backing.rms.toFixed(4)}, dB C3 ${backing.db[0].toFixed(0)} · E4 ${backing.db[1].toFixed(0)}`);
+await page.waitForTimeout(2000);
+await page.screenshot({ path: "e2e/shots/9b-ode-playing.png" });
+
+// ── 10c. switching to letter names is remembered ───────────────────────────────────────────────
+await page.goto(BASE);
+await page.waitForSelector("text=Start Game");
+await page.getByRole("radio", { name: "CDE" }).click();
+await page.reload();
+await page.waitForSelector("text=Start Game");
+await page.waitForFunction(() => document.querySelector('[role="radio"][aria-checked="true"]') && [...document.querySelectorAll('[role="radio"]')].some((b) => b.textContent === "CDE" && b.getAttribute("aria-checked") === "true"));
+check("the CDE choice survives a reload", true);
+await page.getByRole("radio", { name: "도레미" }).click();
 
 // ── 11. latency calibration: a deliberately late player gets compensated ───────────────────────────
 // A press 0.1 s after the first note is only "Great" (Perfect needs ≤ 0.06 s). After calibrating a player who taps

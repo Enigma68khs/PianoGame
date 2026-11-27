@@ -27,7 +27,7 @@ Checks:
 
 ```bash
 npm run typecheck    # tsc --noEmit
-npm test             # 176 unit tests (vitest)
+npm test             # 195 unit tests (vitest)
 # browser end-to-end (real Chrome, real AudioContext). Needs Google Chrome installed (set CHROME_PATH otherwise):
 npm run build && npx next start -p 3100 &
 BASE_URL=http://localhost:3100 npm run test:e2e          # desktop keyboard flow
@@ -59,7 +59,7 @@ Touch the lane columns (or the A S K L pads) with your fingers: every finger is 
 
 ## Features implemented
 
-- **Screens:** menu / song select (logo, song cards, Easy-Normal-Hard, key guide, volume, Start), gameplay (4-lane canvas field, A S K L pads, Score / Combo / Accuracy / progress, Pause · Restart · Volume · Fullscreen), results (grade, score, accuracy, Perfect / Great / Miss / Wrong Note, max combo, pitch timeline, full input log, replay, Play Again, back to song select).
+- **Screens:** menu / song select (logo, song cards, Easy-Normal-Hard, note names, key guide, volume, Start), gameplay (4-lane canvas field, A S K L pads, Score / Combo / Accuracy / progress, Pause · Restart · Volume · Fullscreen), results (grade, score, accuracy, Perfect / Great / Miss / Wrong Note, max combo, pitch timeline, full input log, replay, Play Again, back to song select).
 - **State machine:** `MENU → READY (3-2-1) → PLAYING ⇄ PAUSED → COMPLETED`.
 - **Single time base:** everything (tile position, judging, accompaniment scheduling) derives from `AudioContext.currentTime` through `SongClock`. Pause freezes it, resume continues from the same song position, restart resets it, so audio and visuals cannot drift apart.
 - **Tile types:** Normal, Hold (key must stay down; releasing early cuts the sound and is logged), Chord (several keys at once, each member judged independently).
@@ -70,7 +70,8 @@ Touch the lane columns (or the A S K L pads) with your fingers: every finger is 
 - **Performance log** per input: song time, key, target pitch, played pitch, judgement, timing error (ms), note length / held time. Stats are a pure function of this log.
 - **Replay of your performance** from the log (wrong notes stay wrong, missed notes stay missing).
 - **Input-latency calibration** (menu → "보정하기"): a click track plays on the audio clock (4 count-in clicks, then 12 you tap along with using A S K L / Space / a touch on the pad). The median difference between your taps and the clicks is stored as `inputOffsetMs` (−250…+250 ms; negative = you tap late). Key presses and releases, the miss deadline and the falling tiles all use song time + this offset (the accompaniment stays on the audio clock), so a note you hit exactly "in your feel of the beat" is judged on the beat. Outlier taps are trimmed, the screen reports how steady you were, and you can fine-tune ±5 ms or reset. Logic: `src/engine/calibration.ts` (pure, unit-tested); UI: `src/components/CalibrationScreen.tsx`.
-- Preferences (volume, difficulty, song, input offset) and best score per song/difficulty in `localStorage`.
+- **Note names:** tiles, the wrong-note pop-up and the result log show 도 레 미 (default; fixed do, so C is always 도 and F♯ is 파♯) or C D E with octave numbers. Switch on the menu.
+- Preferences (volume, difficulty, song, note names, input offset) and best score per song/difficulty in `localStorage`.
 
 ## Project structure
 
@@ -137,7 +138,7 @@ Adding a song = adding one data file next to `furElise.ts` (melody tokens `pitch
 
 ### Ode to Joy, Twinkle Twinkle Little Star, Jingle Bells (easy songs)
 
-All three are public-domain melodies, hand-transcribed (no third-party MIDI/score/sample), each with a closing C-major chord added for the game, and each has its own background (sunrise hall / starry night / snowy night). The note sequences were cross-checked against letter-note pages on the web: Ode to Joy's opening 15 notes, Twinkle's first three phrases (the rest repeats them) and Jingle Bells' chorus. **The Ode to Joy bridge (bars 9–12: `D D E C · D E F E C · D E F E D · C D G`) is from memory and was not confirmed against a score.**
+All three are public-domain melodies, hand-transcribed (no third-party MIDI/score/sample), each with a simple two-note accompaniment (C/F/G, plus D in Jingle Bells; written for the game, all below the melody) and a closing C-major chord added for the game, and each has its own background (sunrise hall / starry night / snowy night). The note sequences were cross-checked against letter-note pages on the web: Ode to Joy's opening 15 notes, Twinkle's first three phrases (the rest repeats them) and Jingle Bells' chorus. **The Ode to Joy bridge (bars 9–12: `D D E C · D E F E C · D E F E D · C D G`) is from memory and was not confirmed against a score.**
 - **Ode to Joy** — the complete 16-bar main theme (♩ = 100, ~40 s): C4 G3 → A, D4 → S, E4 → K, F4 G4 → L; dotted quarters and half notes are Holds.
 - **Twinkle Twinkle Little Star** — the melody once through, six phrases (♩ = 92, ~33 s): C4 → A, D4 → S, E4 F4 → K, G4 A4 → L; half notes are Holds.
 - **Jingle Bells** — the chorus twice (♩ = 112, ~34 s), with the second pass ending `G G F D C`: C4 → A, D4 → S, E4 → K, F4 G4 → L; half and whole notes are Holds. The final C is played as the closing chord. That second ending was compared with one online ABC transcription. The verses are not included.
@@ -169,8 +170,8 @@ For a song you transcribed yourself but must **not** publish — e.g. a modern c
 |---|---|
 | `npm run typecheck` | pass |
 | `npm run build` | pass |
-| `npm test` (176 unit tests: judging windows, wrong-note mapping, no auto-correction, misses are silent, chords, holds, full-song simulations for every song — perfect / all-wrong / silent —, clock pause/resume, key-repeat, simultaneous keys, stats, chart integrity, Canon-specific checks, latency-calibration maths and offset persistence, whole-song runs through the game controller with calibration offsets of −250…+250 ms, replay, the voice limit and audio wake-up on resume) | 176 / 176 pass |
-| `npm run test:e2e` (real Chrome, 54 checks, incl. calibration: a deliberately ~75 ms-late player is measured and the same late press changes from Great to Perfect; leaving mid-measurement stops the clicks) | 54 / 54 pass |
+| `npm test` (195 unit tests: judging windows, wrong-note mapping, no auto-correction, misses are silent, chords, holds, full-song simulations for every song — perfect / all-wrong / silent —, clock pause/resume, key-repeat, simultaneous keys, stats, chart integrity, Canon-specific checks, latency-calibration maths and offset persistence, whole-song runs through the game controller with calibration offsets of −250…+250 ms, replay, the voice limit, audio wake-up on resume, the easy songs' accompaniment and note names) | 195 / 195 pass |
+| `npm run test:e2e` (real Chrome, 58 checks, incl. calibration: a deliberately ~75 ms-late player is measured and the same late press changes from Great to Perfect; leaving mid-measurement stops the clicks; 도레미 labels, the remembered CDE choice and accompaniment audible with no key pressed) | 58 / 58 pass |
 | `npm run test:e2e:mobile` (emulated iPhone 13, portrait + landscape, real CDP touch incl. two fingers at once: layout, touch hit with correct pitch, multi-touch, pause/resume by tap, results screen, calibration by touch, last menu panel not hidden behind the Start bar) | all pass |
 
 What the E2E run verifies in a real browser: menu renders; `AudioContext` is running after Start; countdown; Space/Esc pause freezes song time (±1 ms) and resume continues from the same position; `R` asks for confirmation, Esc cancels, Enter restarts with a cleared log; key auto-repeat produces one input; **measured on the synth output with an `AnalyserNode`: the correct key makes E5 (659 Hz) the loudest pitch, the wrong key makes D♯5 sound while E5 stays absent afterwards, and an unplayed note is silent**; a scripted autopilot plays the whole song with deliberate wrong keys and skipped notes (game keeps running, counts match the plan, mean input error 6 ms), the results screen and log appear, replay starts, Play Again works, reload returns to a working menu; no console errors.

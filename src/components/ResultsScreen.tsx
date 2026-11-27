@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getAudio } from "@/audio/audioEngine";
 import { replayPerformance, type ReplayHandle } from "@/audio/replay";
 import { gradeFor } from "@/engine/stats";
-import type { Judgement, PerformanceEvent } from "@/engine/types";
-import { pitchName } from "@/songs/builder";
+import type { Judgement, NoteNaming, PerformanceEvent } from "@/engine/types";
+import { noteLabel } from "@/songs/builder";
 import type { RunSummary } from "./GameApp";
 
 const GRADE_COLOR: Record<string, string> = {
@@ -98,7 +98,14 @@ function Timeline({ run }: { run: RunSummary }) {
   );
 }
 
-export default function ResultsScreen({ run, onPlayAgain, onMenu }: { run: RunSummary; onPlayAgain(): void | Promise<void>; onMenu(): void }) {
+interface Props {
+  run: RunSummary;
+  noteNaming: NoteNaming;
+  onPlayAgain(): void | Promise<void>;
+  onMenu(): void;
+}
+
+export default function ResultsScreen({ run, noteNaming, onPlayAgain, onMenu }: Props) {
   const { result } = run;
   const s = result.stats;
   const grade = gradeFor(s.accuracy, s.miss, s.wrong);
@@ -227,9 +234,9 @@ export default function ResultsScreen({ run, onPlayAgain, onMenu }: { run: RunSu
                       <td className="px-3 py-1.5 text-violet-200/40">{e.seq + 1}</td>
                       <td className="px-3 py-1.5">{e.time.toFixed(2)}s</td>
                       <td className="px-3 py-1.5 font-bold">{e.key ?? "—"}</td>
-                      <td className="px-3 py-1.5">{e.targetPitch !== null ? pitchName(e.targetPitch) : "—"}</td>
+                      <td className="px-3 py-1.5">{e.targetPitch !== null ? noteLabel(e.targetPitch, noteNaming) : "—"}</td>
                       <td className={`px-3 py-1.5 font-bold ${e.judgement === "wrong" ? "text-rose-400" : e.playedPitch === null ? "text-slate-500" : ""}`}>
-                        {e.playedPitch !== null ? pitchName(e.playedPitch) : "(silence)"}
+                        {e.playedPitch !== null ? noteLabel(e.playedPitch, noteNaming) : "(silence)"}
                       </td>
                       <td className={`px-3 py-1.5 font-bold ${st.cls}`}>
                         {st.label}

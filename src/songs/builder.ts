@@ -3,6 +3,7 @@ import type {
   AccompanimentNote,
   Difficulty,
   LaneIndex,
+  NoteNaming,
   NoteType,
   SongData,
   SongNote,
@@ -22,6 +23,25 @@ export function pitchFromName(name: string): number {
 const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 export function pitchName(pitch: number): string {
   return `${NAMES[((pitch % 12) + 12) % 12]}${Math.floor(pitch / 12) - 1}`;
+}
+
+const SOLFEGE = ["도", "도♯", "레", "레♯", "미", "파", "파♯", "솔", "솔♯", "라", "라♯", "시"];
+
+/**
+ * A pitch as the player reads it. Solfège leaves the octave out; a wrong note is never a whole octave away from its
+ * target, so the two still read differently.
+ */
+export function noteLabel(pitch: number, naming: NoteNaming): string {
+  return naming === "solfege" ? SOLFEGE[((pitch % 12) + 12) % 12] : pitchName(pitch);
+}
+
+/**
+ * A plain two-note left hand: one [low, high] pair per chunk of `chunk` units, the low note on the first half of the
+ * chunk and the high one on the second. Returns accompaniment tokens starting at unit 0.
+ */
+export function leftHand(pairs: readonly (readonly [string, string])[], chunk: number): string[] {
+  const half = chunk / 2;
+  return pairs.flatMap(([low, high], i) => [`${low}@${i * chunk}:${half}`, `${high}@${i * chunk + half}:${half}`]);
 }
 
 /**

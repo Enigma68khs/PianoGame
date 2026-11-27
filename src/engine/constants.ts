@@ -1,4 +1,4 @@
-import type { Difficulty, LaneIndex } from "./types";
+import type { Difficulty, LaneIndex, NoteNaming } from "./types";
 
 /** Lane → keyboard mapping. `code` is layout/IME independent (works with Korean IME active). */
 export const LANES: { code: string; label: string; index: LaneIndex }[] = [
@@ -43,6 +43,12 @@ export const DIFFICULTY: Record<Difficulty, { label: string; labelKo: string; te
   normal: { label: "Normal", labelKo: "보통", tempo: 1.0, blurb: "기본 템포" },
   hard: { label: "Hard", labelKo: "어려움", tempo: 1.25, blurb: "빠른 템포" },
 };
+
+export const NOTE_NAMING: Record<NoteNaming, { label: string }> = {
+  solfege: { label: "도레미" },
+  letters: { label: "CDE" },
+};
+export const DEFAULT_NOTE_NAMING: NoteNaming = "solfege";
 
 /** Keep the last note ringing / on screen before showing results. */
 export const END_PADDING = 1.6;

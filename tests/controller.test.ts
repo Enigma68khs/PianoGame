@@ -3,19 +3,24 @@ import { getAudio } from "@/audio/audioEngine";
 import { replayPerformance } from "@/audio/replay";
 import { JUDGE, LANES } from "@/engine/constants";
 import { GameController, type GameResult } from "@/engine/gameController";
-import type { SongData, TimedNote } from "@/engine/types";
+import type { NoteNaming, SongData, TimedNote } from "@/engine/types";
 import { furElise } from "@/songs/furElise";
 import { midnightGroove } from "@/songs/midnightGroove";
 import { installFakeBrowser, type FakeAudioContext } from "./fakeBrowser";
 
 // Drawing is not under test and would dominate the run time; the stand-in only remembers what it was asked to show.
-const drawn = vi.hoisted(() => ({ songTime: Number.NaN }));
+const drawn = vi.hoisted(() => ({ songTime: Number.NaN, noteNaming: "", labels: [] as string[] }));
 vi.mock("@/engine/renderer", () => ({
   Renderer: class {
+    constructor(_canvas: unknown, _background: unknown, noteNaming: string) {
+      drawn.noteNaming = noteNaming;
+    }
     render(frame: { t: number }) {
       drawn.songTime = frame.t;
     }
-    judgement() {}
+    judgement(_lane: number, _judgement: string, _now: number, label: string) {
+      drawn.labels.push(label);
+    }
     clearFx() {}
   },
 }));
@@ -39,8 +44,8 @@ interface DebugApi {
 }
 const debugApi = () => (window as unknown as { __pianoGame: DebugApi }).__pianoGame;
 
-const createController = (inputOffset: number, onComplete: (r: GameResult) => void = () => {}, song: SongData = furElise) =>
-  GameController.create({ song, difficulty: "normal", volume: 0.8, canvas: browser.canvas, inputOffset, onChange() {}, onComplete });
+const createController = (inputOffset: number, onComplete: (r: GameResult) => void = () => {}, song: SongData = furElise, noteNaming?: NoteNaming) =>
+  GameController.create({ song, difficulty: "normal", volume: 0.8, canvas: browser.canvas, inputOffset, noteNaming, onChange() {}, onComplete });
 
 /**
  * Plays the whole song as someone who presses and releases every note exactly `late` seconds after it is due on
@@ -106,6 +111,28 @@ describe("latency calibration through the whole controller", () => {
     // a song with widely spaced notes, so a very late press cannot land on the following note instead
     const { stats, totalNotes } = await playThrough(0.2 + JUDGE.GREAT + 0.04, -0.2, midnightGroove);
     expect(stats).toMatchObject({ perfect: 0, great: 0, miss: totalNotes });
+  });
+});
+
+describe("note names", () => {
+  // Für Elise opens on E5 (lane 3); pressing lane 2 sounds D#5
+  it.each([
+    [undefined, "solfege", "WRONG 레♯"],
+    ["solfege", "solfege", "WRONG 레♯"],
+    ["letters", "letters", "WRONG D#5"],
+  ] as const)("setting %s → tiles in %s, pop-up '%s'", async (setting, naming, popup) => {
+    const controller = await createController(0, undefined, furElise, setting);
+    controller.start();
+    while (debugApi().getSongTime() < 0) {
+      ctx.currentTime += STEP;
+      browser.runFrame();
+    }
+    drawn.labels.length = 0;
+    browser.key("keydown", LANES[2].code);
+    browser.key("keyup", LANES[2].code);
+    expect(drawn.noteNaming).toBe(naming);
+    expect(drawn.labels).toContain(popup);
+    controller.destroy();
   });
 });
 

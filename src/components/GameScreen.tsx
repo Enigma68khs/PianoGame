@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GameController, type GameResult, type HudSnapshot } from "@/engine/gameController";
 import { emptyStats } from "@/engine/stats";
-import type { Difficulty, SongData } from "@/engine/types";
+import type { Difficulty, NoteNaming, SongData } from "@/engine/types";
 
 interface Props {
   song: SongData;
@@ -11,6 +11,7 @@ interface Props {
   volume: number;
   /** Input-latency correction (ms) from the calibration screen. */
   inputOffsetMs?: number;
+  noteNaming: NoteNaming;
   onVolumeChange(v: number): void;
   onExit(): void;
   onComplete(r: GameResult): void;
@@ -41,7 +42,7 @@ function Stat({ label, value, accent, bump }: { label: string; value: string; ac
   );
 }
 
-export default function GameScreen({ song, difficulty, volume, inputOffsetMs = 0, onVolumeChange, onExit, onComplete }: Props) {
+export default function GameScreen({ song, difficulty, volume, inputOffsetMs = 0, noteNaming, onVolumeChange, onExit, onComplete }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<GameController | null>(null);
@@ -62,6 +63,7 @@ export default function GameScreen({ song, difficulty, volume, inputOffsetMs = 0
         difficulty,
         volume,
         inputOffset: inputOffsetMs / 1000,
+        noteNaming,
         canvas: canvasRef.current,
         onChange: setHud,
         onComplete: (r) => onCompleteRef.current(r),

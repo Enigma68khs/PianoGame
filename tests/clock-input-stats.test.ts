@@ -188,6 +188,22 @@ describe("stats", () => {
   });
 });
 
+describe("storage: noteNaming", () => {
+  it("defaults to 도레미, round-trips, and ignores an unknown stored value", async () => {
+    const store: Record<string, string> = {};
+    (globalThis as unknown as { localStorage: Storage }).localStorage = {
+      getItem: (k: string) => store[k] ?? null,
+      setItem: (k: string, v: string) => void (store[k] = v),
+    } as Storage;
+    const { loadPrefs, savePrefs } = await import("@/lib/storage");
+    expect(loadPrefs().noteNaming).toBe("solfege");
+    savePrefs({ noteNaming: "letters" });
+    expect(loadPrefs().noteNaming).toBe("letters");
+    store["pianogame.v1"] = JSON.stringify({ noteNaming: "klingon" });
+    expect(loadPrefs().noteNaming).toBe("solfege");
+  });
+});
+
 describe("storage: inputOffsetMs", () => {
   it("defaults to 0, round-trips, and is clamped when the stored value is out of range", async () => {
     const store: Record<string, string> = {};

@@ -7,7 +7,7 @@ import { jingleBells } from "@/songs/jingleBells";
 import { midnightGroove } from "@/songs/midnightGroove";
 import { furElise } from "@/songs/furElise";
 import { SONGS } from "@/songs";
-import { buildLaneSounds, buildSong, pitchFromName, pitchName, timeSong } from "@/songs/builder";
+import { buildLaneSounds, buildSong, leftHand, noteLabel, pitchFromName, pitchName, timeSong } from "@/songs/builder";
 import { HOLD_MIN_BEATS } from "@/engine/constants";
 
 describe("pitch helpers", () => {
@@ -21,6 +21,65 @@ describe("pitch helpers", () => {
   });
   it("round-trips", () => {
     for (const p of [45, 60, 69, 75, 76, 79]) expect(pitchFromName(pitchName(p))).toBe(p);
+  });
+});
+
+describe("note labels", () => {
+  const label = (name: string) => noteLabel(pitchFromName(name), "solfege");
+  it("writes fixed-do solfège without the octave", () => {
+    expect(["C4", "D4", "E4", "F4", "G4", "A4", "B4", "C5"].map(label).join(" ")).toBe("도 레 미 파 솔 라 시 도");
+    expect([label("F#5"), label("D#5"), label("Bb3")]).toEqual(["파♯", "레♯", "라♯"]);
+  });
+  it("keeps letter names with the octave", () => {
+    expect(noteLabel(pitchFromName("C#4"), "letters")).toBe("C#4");
+  });
+  it("never shows a wrong note with the same name as its target", () => {
+    for (const song of SONGS)
+      for (const n of song.melody)
+        n.laneSounds.forEach((p, lane) => lane !== n.lane && expect(noteLabel(p, "solfege")).not.toBe(noteLabel(n.pitch, "solfege")));
+  });
+});
+
+describe("left-hand helper", () => {
+  it("puts the low note on the first half of each chunk and the high note on the second", () => {
+    expect(leftHand([["C3", "E3"], ["G2", "D3"]], 4)).toEqual(["C3@0:2", "E3@2:2", "G2@4:2", "D3@6:2"]);
+  });
+});
+
+describe.each([odeToJoy, twinkleTwinkle, jingleBells].map((song) => [song.title, song] as const))("accompaniment: %s", (_name, song) => {
+  const end = (n: { startBeat: number; durationBeats: number }) => n.startBeat + n.durationBeats;
+
+  it("plays from the first beat to the end of the melody without a gap", () => {
+    let covered = 0;
+    for (const a of song.accompaniment) {
+      expect(a.startBeat).toBeLessThanOrEqual(covered);
+      covered = Math.max(covered, end(a));
+    }
+    expect(covered).toBe(Math.max(...song.melody.map(end)));
+  });
+
+  it("stays below every melody note, so it never plays the player's part", () => {
+    expect(Math.max(...song.accompaniment.map((a) => a.pitch))).toBeLessThan(Math.min(...song.melody.map((n) => n.pitch)));
+  });
+
+  it("lands on its closing C together with the closing chord", () => {
+    const chordStart = song.melody.find((n) => n.chordGroup !== null)!.startBeat;
+    const closing = song.accompaniment.filter((a) => a.startBeat === chordStart).map((a) => pitchName(a.pitch));
+    expect(closing).toEqual(["C2", "C3"]);
+  });
+});
+
+describe("accompaniment harmony", () => {
+  const bar = (song: typeof odeToJoy, i: number) =>
+    song.accompaniment.filter((a) => a.startBeat >= (i - 1) * 4 && a.startBeat < i * 4).map((a) => pitchName(a.pitch));
+
+  it("every song has one", () => {
+    for (const song of SONGS) expect(song.accompaniment.length).toBeGreaterThan(0);
+  });
+  it("follows the usual chords", () => {
+    expect([1, 2, 8].map((i) => bar(odeToJoy, i)[0])).toEqual(["C3", "G2", "G2"]);
+    expect(bar(twinkleTwinkle, 2)).toEqual(["F2", "C3", "C3", "G3"]); // A A | G → F then C
+    expect([5, 7, 8].map((i) => bar(jingleBells, i)[0])).toEqual(["F2", "D3", "G2"]);
   });
 });
 

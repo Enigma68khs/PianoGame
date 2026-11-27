@@ -3,6 +3,8 @@ export type NoteType = "normal" | "hold" | "chord";
 export type Judgement = "perfect" | "great" | "miss" | "wrong";
 export type GameState = "MENU" | "READY" | "PLAYING" | "PAUSED" | "COMPLETED";
 export type Difficulty = "easy" | "normal" | "hard";
+/** How pitches are written on screen: 도 레 미 (fixed do: C is always 도) or C4 D4 E4. */
+export type NoteNaming = "solfege" | "letters";
 
 /** One playable (player-controlled) note of the melody. Times are in beats; converted to seconds per difficulty. */
 export interface SongNote {

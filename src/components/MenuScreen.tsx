@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DIFFICULTY } from "@/engine/constants";
-import type { Difficulty } from "@/engine/types";
+import { DIFFICULTY, NOTE_NAMING } from "@/engine/constants";
+import type { Difficulty, NoteNaming } from "@/engine/types";
 import { CATALOG, getSong, type SongCatalogEntry } from "@/songs";
 import { timeSong } from "@/songs/builder";
 
@@ -14,6 +14,8 @@ interface Props {
   onSong(id: string): void;
   difficulty: Difficulty;
   onDifficulty(d: Difficulty): void;
+  noteNaming: NoteNaming;
+  onNoteNaming(n: NoteNaming): void;
   volume: number;
   onVolume(v: number): void;
   onStart(): void | Promise<void>;
@@ -57,7 +59,7 @@ function Logo() {
   );
 }
 
-export default function MenuScreen({ privateEntries = [], privateNotices = [], songId, onSong, difficulty, onDifficulty, volume, onVolume, onStart, inputOffsetMs = 0, onCalibrate }: Props) {
+export default function MenuScreen({ privateEntries = [], privateNotices = [], songId, onSong, difficulty, onDifficulty, noteNaming, onNoteNaming, volume, onVolume, onStart, inputOffsetMs = 0, onCalibrate }: Props) {
   const [starting, setStarting] = useState(false);
   const startingRef = useRef(false);
   const onStartRef = useRef(onStart);
@@ -197,6 +199,27 @@ export default function MenuScreen({ privateEntries = [], privateNotices = [], s
                     </div>
                   </button>
                 ))}
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <h2 id="note-naming-label" className="text-xs font-bold uppercase tracking-[0.25em] text-violet-300/70">
+                  Note Names · 음 표시
+                </h2>
+                <div className="flex shrink-0 gap-2" role="radiogroup" aria-labelledby="note-naming-label">
+                  {(Object.keys(NOTE_NAMING) as NoteNaming[]).map((n) => (
+                    <button
+                      key={n}
+                      role="radio"
+                      aria-checked={noteNaming === n}
+                      onClick={() => onNoteNaming(n)}
+                      className={[
+                        "rounded-lg px-4 py-1.5 text-sm font-extrabold transition",
+                        noteNaming === n ? "bg-violet-500 text-white shadow-lg shadow-violet-500/40" : "btn-ghost text-violet-100/80",
+                      ].join(" ")}
+                    >
+                      {NOTE_NAMING[n].label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
