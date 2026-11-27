@@ -20,8 +20,8 @@ const THEME = ["E5:1:3", "D#5:1:2", "E5:1:3", "B4:1:1", "D5:1:2", "C5:1:1"];
 const BAR_A = ["A4:2:0", "R:1", "C4:1:0", "E4:1:1", "A4:1:2"];
 // B4 · E G# B  (first ending → leads to C5)
 const BAR_B1 = ["B4:2:3", "R:1", "E4:1:0", "G#4:1:1", "B4:1:2"];
-// C5 · (rest) E D#  (pick-up that restarts the theme)
-const BAR_C = ["C5:2:3", "R:2", "E5:1:3", "D#5:1:2"];
+// C5 · E E D#  (the low E, then the pick-up that restarts the theme)
+const BAR_C = ["C5:2:3", "R:1", "E4:1:0", "E5:1:3", "D#5:1:2"];
 // B4 · E C B   (second ending → resolves to A4)
 const BAR_B2 = ["B4:2:3", "R:1", "E4:1:0", "C5:1:3", "B4:1:2"];
 // A4 (long) + B C D pick-up into the second episode

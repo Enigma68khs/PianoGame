@@ -53,7 +53,10 @@ export interface ControllerOptions {
   difficulty: Difficulty;
   volume: number;
   canvas: HTMLCanvasElement;
-  /** Seconds added to every input time (from the latency calibration; negative = the player taps late). Default 0. */
+  /**
+   * Latency correction in seconds (from the calibration screen; negative = the player taps late). Judging, misses and
+   * the tiles all run on song time + this offset; the accompaniment stays on the audio clock. Default 0.
+   */
   inputOffset?: number;
   onChange(h: HudSnapshot): void;
   onComplete(r: GameResult): void;
@@ -106,6 +109,20 @@ export class GameController {
       onCommand: (cmd) => this.command(cmd),
     });
     this.attachListeners();
+  }
+
+  /**
+   * The time the player is judged against: song time shifted by the calibration offset. Key presses, key releases,
+   * misses, the end of the song and the tiles must all use it. With two different time bases a late player's note
+   * would be declared a miss before the (corrected) press for it could arrive.
+   */
+  private judgedTime(): number {
+    return this.clock.time() + this.inputOffset;
+  }
+
+  /** Browsers (iOS Safari above all) can suspend audio behind our back; the song clock stands still until resumed. */
+  private wakeAudio() {
+    if (this.synth.ctx.state !== "running") void this.synth.ctx.resume().catch(() => {});
   }
 
   /** Must be called from a user gesture (it creates / resumes the AudioContext). */
@@ -181,6 +198,7 @@ export class GameController {
 
   resume() {
     if (this.state !== "PAUSED" || this.confirmRestart) return;
+    this.wakeAudio();
     this.input.reset(false);
     this.beginReady(RESUME_COUNTDOWN_SECONDS, true);
   }
@@ -201,6 +219,7 @@ export class GameController {
 
   /** Score, combo and input log are reset; the song starts again from the beginning. */
   restart() {
+    this.wakeAudio();
     this.confirmRestart = false;
     this.scheduler.stop();
     this.synth.stopAll();
@@ -338,8 +357,7 @@ export class GameController {
   private laneDownEvent(lane: LaneIndex) {
     if (this.state === "PLAYING") {
       this.laneDown[lane] = true;
-      const t = this.clock.time() + this.inputOffset;
-      this.apply(this.session.press(lane, t), lane);
+      this.apply(this.session.press(lane, this.judgedTime()), lane);
     } else if (this.state === "READY") {
       this.laneDown[lane] = true; // visual feedback only
     }
@@ -348,7 +366,7 @@ export class GameController {
   private laneUpEvent(lane: LaneIndex) {
     this.laneDown[lane] = false;
     if (this.state === "PLAYING") {
-      this.apply(this.session.release(lane, this.clock.time() + this.inputOffset), lane);
+      this.apply(this.session.release(lane, this.judgedTime()), lane);
     }
   }
 
@@ -406,7 +424,7 @@ export class GameController {
       }
     }
 
-    const t = this.clock.time();
+    const t = this.judgedTime();
     if (this.state === "PLAYING") {
       this.apply(this.session.tick(t));
       if (this.session.isFinished(t, END_PADDING)) this.complete();

@@ -6,9 +6,11 @@ import { buildSong, type ChartDef } from "./builder";
  * HAND TRANSCRIPTION of the chorus made for this project (no third-party MIDI / engraving); the note
  * sequence was cross-checked against letter-note pages. 4/4, eighth-note units (2 per beat).
  * Fixed pitch → lane table: C4 → 0 · D4 → 1 · E4 → 2 · F4 G4 → 3
- * Half and whole notes are Hold tiles (holdMinBeats 2); a held C-major chord closes the piece.
+ * Half and whole notes are Hold tiles (holdMinBeats 2). The chorus ends differently the second time (G G F D C);
+ * that last C is played as a held C-major chord.
  */
 
+// everything the two passes through the chorus share
 const CHORUS = [
   // jingle bells, jingle bells, jingle all the way
   "E4:2:2", "E4:2:2", "E4:4:2",
@@ -18,9 +20,11 @@ const CHORUS = [
   // oh what fun it is to ride in a one-horse open sleigh
   "F4:2:3", "F4:2:3", "F4:3:3", "F4:1:3",
   "F4:2:3", "E4:2:2", "E4:2:2", "E4:1:2", "E4:1:2",
-  "E4:2:2", "D4:2:1", "D4:2:1", "E4:2:2",
-  "D4:4:1", "G4:4:3",
 ];
+// first time: …in a one-horse open sleigh (hey!) → leads back to the top
+const FIRST_ENDING = ["E4:2:2", "D4:2:1", "D4:2:1", "E4:2:2", "D4:4:1", "G4:4:3"];
+// second time: …G G F D, resolving on C
+const SECOND_ENDING = ["G4:2:3", "G4:2:3", "F4:2:3", "D4:2:1"];
 const FINAL = ["C4+E4+G4:8:0+2+3"];
 
 const def: ChartDef = {
@@ -30,11 +34,11 @@ const def: ChartDef = {
   bpm: 112,
   unit: 0.5,
   holdMinBeats: 2,
-  melody: [...CHORUS, ...CHORUS, ...FINAL],
+  melody: [...CHORUS, ...FIRST_ENDING, ...CHORUS, ...SECOND_ENDING, ...FINAL],
   accompaniment: [],
   source: "Hand transcription of the chorus of Pierpont's \"Jingle Bells\" (1857, public domain). No third-party MIDI/score file used.",
   coverage:
-    "The chorus played twice (~36 s at Normal) with a closing C-major chord added for the game. NOT the complete piece — the verses are not included.",
+    "The chorus played twice with its two endings (~34 s at Normal); the final C is played as a C-major chord added for the game. NOT the complete piece — the verses are not included.",
 };
 
 export const jingleBells = buildSong(def);

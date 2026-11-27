@@ -343,6 +343,26 @@ check("the offset is persisted (localStorage)", (await api(() => JSON.parse(loca
 const calibrated = await latePressJudgement();
 check("after calibration the same late press is judged Perfect (offset applied to input time)", calibrated.j === "perfect" && Math.abs(calibrated.off * 1000 - draft) < 0.5, JSON.stringify(calibrated));
 
+// ── 12. leaving the calibration screen mid-measurement silences the clicks still scheduled ─────────
+await page.goto(BASE);
+await page.waitForSelector("text=Start Game");
+await page.getByTestId("open-calibration").click();
+await page.waitForSelector("text=입력 지연 보정");
+await api(() => {
+  window.__silenced = 0; // stop() without a time = "stop now"; the scheduled end of a click passes a time
+  const stop = OscillatorNode.prototype.stop;
+  OscillatorNode.prototype.stop = function (...args) {
+    if (args.length === 0) window.__silenced++;
+    return stop.apply(this, args);
+  };
+});
+await page.keyboard.press("Space");
+await page.waitForFunction(() => window.__pianoCalib?.phase() === "running");
+await page.keyboard.press("Escape");
+await page.waitForSelector("text=Start Game");
+const silenced = await api(() => window.__silenced);
+check("Esc during calibration stops all 16 scheduled clicks", silenced === 16, `stopped ${silenced}`);
+
 check("no console/page errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 await browser.close();
 

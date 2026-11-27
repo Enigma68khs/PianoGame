@@ -111,6 +111,13 @@ describe("Für Elise chart", () => {
     expect(notes.slice(0, 9).map((n) => n.pitch)).toEqual([76, 75, 76, 75, 76, 71, 74, 72, 69]);
   });
 
+  it("bar 4 is C, then the low E, then E D# leading back into the theme", () => {
+    // pick-up 0.5 beat + three bars of 1.5 beats → bar 4 starts at beat 5
+    const bar4 = notes.filter((n) => n.startBeat >= 5 && n.startBeat < 6.5);
+    expect(bar4.map((n) => pitchName(n.pitch))).toEqual(["C5", "E4", "E5", "D#5"]);
+    expect(bar4.map((n) => n.startBeat)).toEqual([5, 5.75, 6, 6.25]);
+  });
+
   it("covers all tile types: normal, hold and chord", () => {
     expect(new Set(notes.map((n) => n.type))).toEqual(new Set(["normal", "hold", "chord"]));
     for (const n of notes.filter((n) => n.type === "hold")) expect(n.durationBeats).toBeGreaterThanOrEqual(HOLD_MIN_BEATS);
@@ -258,14 +265,15 @@ describe("Twinkle Twinkle chart", () => {
 
 describe("Jingle Bells chart", () => {
   const first = "E E E E E E E G C D E F F F F F E E E E E D D E D G".split(" ");
-  it("chorus: jingle bells ×2, jingle all the way, oh what fun… (26 notes), played twice", () => {
+  it("chorus: jingle bells ×2, jingle all the way, oh what fun… (26 notes), then again with the closing ending", () => {
     expect(letters(jingleBells, 0, 26)).toEqual(first);
-    expect(letters(jingleBells, 26, 52)).toEqual(first);
+    // the second pass shares the first 20 notes and ends G G F D (→ C) instead of E D D E D G
+    expect(letters(jingleBells, 26, 50)).toEqual([...first.slice(0, 20), "G", "G", "F", "D"]);
   });
   it("closes on a held C-major chord; fixed pitch lanes", () => {
     const chord = jingleBells.melody.filter((n) => n.chordGroup !== null);
     expect(chord.map((n) => pitchName(n.pitch)).sort()).toEqual(["C4", "E4", "G4"]);
-    expect(jingleBells.melody.length).toBe(52 + 3);
+    expect(jingleBells.melody.length).toBe(50 + 3);
     expectFixedPitchLanes(jingleBells);
   });
 });

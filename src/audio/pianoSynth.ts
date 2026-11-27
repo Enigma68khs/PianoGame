@@ -12,6 +12,8 @@ export interface PlayOptions {
 interface Voice {
   id: string;
   start: number;
+  /** AudioContext time at which the damper falls by itself (the end of the written length). */
+  damperAt: number;
   release: (when: number, tau?: number) => void;
   kill: () => void;
   released: boolean;
@@ -140,12 +142,15 @@ export class PianoSynth {
       out.gain.setTargetAtTime(0, tr, tau);
       for (const o of oscs) o.stop(tr + tau * 8 + 0.05);
     };
+    const damperAt = t0 + Math.max(0.05, opts.duration);
     const voice: Voice = {
       id,
       start: t0,
+      damperAt,
       released: false,
       release: (when, tau = 0.09) => {
-        if (voice.released) return;
+        // once the damper has fallen, re-scheduling the fade would jump the gain back up to full
+        if (voice.released || when >= damperAt) return;
         voice.released = true;
         fade(when, tau);
       },
@@ -172,13 +177,18 @@ export class PianoSynth {
     };
     this.voices.set(id, voice);
     // Natural damper at the written note length. An early key-up (noteOff) re-schedules the fade sooner.
-    fade(t0 + Math.max(0.05, opts.duration), 0.11);
-    // Guard polyphony
-    if (this.voices.size > MAX_VOICES) {
-      const oldest = [...this.voices.values()].sort((a, b) => a.start - b.start)[0];
-      oldest?.release(ctx.currentTime, 0.04);
-    }
+    fade(damperAt, 0.11);
+    this.limitPolyphony();
     return id;
+  }
+
+  /** Keeps at most MAX_VOICES undamped voices: the oldest ones are cut. Voices already fading out don't count. */
+  private limitPolyphony() {
+    const now = this.ctx.currentTime;
+    const held = [...this.voices.values()].filter((v) => !v.released && v.damperAt > now);
+    if (held.length <= MAX_VOICES) return;
+    held.sort((a, b) => a.start - b.start);
+    for (const v of held.slice(0, held.length - MAX_VOICES)) v.release(now, 0.04);
   }
 
   /** Damper falls now (key released early). */

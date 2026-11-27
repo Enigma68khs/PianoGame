@@ -43,6 +43,7 @@ function scheduleClick(ctx: AudioContext, when: number, accent: boolean, gain: n
   osc.connect(env).connect(ctx.destination);
   osc.start(when);
   osc.stop(when + 0.08);
+  return osc;
 }
 
 export default function CalibrationScreen({ volume, offsetMs, onSave, onExit }: Props) {
@@ -64,8 +65,21 @@ export default function CalibrationScreen({ volume, offsetMs, onSave, onExit }: 
   const startingRef = useRef(false);
   const volumeRef = useRef(volume);
   volumeRef.current = volume;
+  const oscsRef = useRef<OscillatorNode[]>([]); // every click is scheduled up front, so keep them to silence them
+  const mountedRef = useRef(true);
 
   const stopLoop = () => cancelAnimationFrame(rafRef.current);
+  const stopClicks = useCallback(() => {
+    for (const o of oscsRef.current) {
+      try {
+        o.stop();
+      } catch {
+        /* already stopped */
+      }
+      o.disconnect();
+    }
+    oscsRef.current = [];
+  }, []);
 
   const begin = useCallback(async () => {
     if (phaseRef.current === "running" || startingRef.current) return;
@@ -73,10 +87,12 @@ export default function CalibrationScreen({ volume, offsetMs, onSave, onExit }: 
     setStarting(true);
     try {
       const { ctx } = await getAudio(volumeRef.current); // inside the user gesture → autoplay policy satisfied
+      if (!mountedRef.current) return; // left the screen while the audio was starting up
+      stopClicks();
       ctxRef.current = ctx;
       const start = ctx.currentTime + 0.8;
       const sched = clickSchedule(start);
-      sched.forEach((c) => scheduleClick(ctx, c.time, c.accent, volumeRef.current));
+      oscsRef.current = sched.map((c) => scheduleClick(ctx, c.time, c.accent, volumeRef.current));
       clicksRef.current = sched.filter((c) => !c.accent).map((c) => c.time);
       tapsRef.current = [];
       setTapCount(0);
@@ -105,7 +121,7 @@ export default function CalibrationScreen({ volume, offsetMs, onSave, onExit }: 
       startingRef.current = false;
       setStarting(false);
     }
-  }, []);
+  }, [stopClicks]);
 
   const tap = useCallback(() => {
     const ctx = ctxRef.current;
@@ -134,8 +150,15 @@ export default function CalibrationScreen({ volume, offsetMs, onSave, onExit }: 
     return () => window.removeEventListener("keydown", down);
   }, [tap, begin]);
 
-  // Stop the animation loop only when the screen goes away (NOT when a handler is re-created).
-  useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
+  // Stop the animation loop and the clicks only when the screen goes away (NOT when a handler is re-created).
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      cancelAnimationFrame(rafRef.current);
+      stopClicks();
+    };
+  }, [stopClicks]);
 
   // Test hook (like window.__pianoGame): lets the E2E suite tap on exact audio-clock times.
   useEffect(() => {
